@@ -68,6 +68,16 @@ def _on_callback(cb):
         notify.answer_cb(cb["id"], "⛔ خاص")
         return True
     key = cb.get("data", "")
+    if key == "diag":
+        # نرد فوراً على الزر حتى لا يظهر "تحميل" طويل، ثم ننفذ الفحص الشامل.
+        notify.answer_cb(cb["id"], "🩺 جارٍ فحص جميع مكونات النظام...")
+        try:
+            from . import diagnostics
+            text = diagnostics.render()
+        except Exception as e:
+            text = f"❌ تعذّر تنفيذ فحص النظام: {e}"
+        notify.edit_text(chat, mid, text, KEYBOARD)
+        return True
     render = {"open": render_open, "closed": render_closed, "perf": render_perf,
               "prices": render_prices, "cycle": render_cycle, "home": render_home}.get(key)
     if render:

@@ -16,6 +16,7 @@ import traceback
 from flask import Flask, request, jsonify, abort
 
 from . import config, db, notify, bot
+from . import diagnostics
 from .cycle import run_cycle, monitor_once
 
 app = Flask(__name__)
@@ -141,6 +142,7 @@ def _scheduler():
     time.sleep(2)
     while True:
         t0 = time.monotonic()
+        diagnostics.heartbeat(diagnostics.HB_SCHEDULER)
         try:
             s = run_cycle()
             print(f"[cycle] day={s.get('scanned_day', 0)} falcon={s.get('scanned_falcon', 0)} "
@@ -162,6 +164,7 @@ def _monitor_loop():
     time.sleep(3)
     while True:
         t0 = time.monotonic()
+        diagnostics.heartbeat(diagnostics.HB_MONITOR)
         try:
             for tr in monitor_once():
                 adm = config.ADMIN_CHAT_ID or db.get_state("admin_chat_id", "")
@@ -185,6 +188,7 @@ def boot():
         if _booted:
             return
         _booted = True
+    diagnostics.heartbeat(diagnostics.BOOT_TS)
     try:
         errs = db.ensure_schema()
         print(f"[schema] {'FAILED: ' + '; '.join(errs) if errs else 'ok'}", flush=True)

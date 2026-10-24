@@ -20,7 +20,8 @@ KEYBOARD = {"inline_keyboard": [
      {"text": "الصفقات المغلقة", "callback_data": "closed"}],
     [{"text": "الأسعار الحالية", "callback_data": "prices"},
      {"text": "🔄 Cycle Summary", "callback_data": "cycle"}],
-    [{"text": "أداء النظام", "callback_data": "perf"}],
+    [{"text": "أداء النظام", "callback_data": "perf"},
+     {"text": "🩺 فحص النظام", "callback_data": "diag"}],
     [{"text": "القائمة الرئيسية", "callback_data": "home"}],
 ]}
 
