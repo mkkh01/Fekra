@@ -53,7 +53,8 @@ MONITOR_INTERVAL_SEC = _ienv("MONITOR_INTERVAL_SEC", 5)
 MARKET_TIMEOUT_SEC = _fenv("MARKET_TIMEOUT_SEC", 6.0)
 
 # ── ضوابط الصفقات الحية (منع الدخول المتأخر أو المشوه) ──
-# أقصى عمر مسموح به لإشارة الشمعة المغلقة بالثواني (75 ثانية لضمان الدخول فور إغلاق الشمعة)
+# أقصى عمر مسموح به لإشارة الشمعة المغلقة بالثواني (900 ثانية لشمعة 15m في SNIPER)
+SIGNAL_MAX_AGE_SEC_SNIPER = _ienv("SIGNAL_MAX_AGE_SEC_SNIPER", 900)
 SIGNAL_MAX_AGE_SEC_DAY = _ienv("SIGNAL_MAX_AGE_SEC_DAY", 75)
 SIGNAL_MAX_AGE_SEC_FALCON = _ienv("SIGNAL_MAX_AGE_SEC_FALCON", 900)
 # أقصى انحراف مسموح به بين السعر اللحظي الحي وسعر الإشارة (0.08% فقط لمنع الانجراف السعري نهائياً)

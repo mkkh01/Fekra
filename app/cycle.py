@@ -222,20 +222,6 @@ def _scan_sniper(md, today, equity, summ, send, open_pos, counts):
     rej = Counter()
     symbols = getattr(config, "SNIPER_SYMBOLS", config.ALL_SYMBOLS)
 
-    # فحص دورة 15m: الشموع المكتملة تتغير فقط كل 15 دقيقة (:00, :15, :30, :45)
-    # لا داعي لمسح 32 شمعة كل 60 ثانية إذا لم تغلق شمعة جديدة حديثاً!
-    now = datetime.now(timezone.utc)
-    minute = now.minute
-    candle_window = (minute % 15) <= 2
-    last_scanned_candle = cache.get("ct:sniper:last_candle")
-    current_candle_id = now.replace(minute=(minute // 15) * 15, second=0, microsecond=0).isoformat()
-
-    if not candle_window and last_scanned_candle == current_candle_id:
-        summ["reject_sniper"] = {"waiting-new-15m-candle": len(symbols)}
-        return open_pos
-
-    cache.set("ct:sniper:last_candle", current_candle_id, ex=1800)
-
     for sym_ in symbols:
         summ["scanned_sniper"] = summ.get("scanned_sniper", 0) + 1
         time.sleep(0.12)  # مهلة 120ms بين العملات لمنع ضغط الطلبات المفاجئ وحظر Cloudflare 418
@@ -259,10 +245,11 @@ def _scan_sniper(md, today, equity, summ, send, open_pos, counts):
                 rej[f"risk-{why}"] += 1
                 continue
 
-            # 1. فحص حداثة الشمعة لـ SNIPER (15 دقيقة)
+            # 1. فحص حداثة الشمعة لـ SNIPER (صلاحية شمعة 15 دقيقة = 900 ثانية)
             candle_close_t = df.iloc[-1]["open_time"] + timedelta(minutes=15)
             signal_age_sec = (datetime.now(timezone.utc) - candle_close_t).total_seconds()
-            if signal_age_sec > config.SIGNAL_MAX_AGE_SEC_DAY:
+            max_age = getattr(config, "SIGNAL_MAX_AGE_SEC_SNIPER", 900)
+            if signal_age_sec > max_age:
                 rej["signal-stale"] += 1
                 continue
 
