@@ -11,6 +11,7 @@
 """
 import json
 import re
+import collections
 import threading
 import time
 
@@ -33,6 +34,26 @@ class VisionMarket:
     _cooldown_until = 0.0
     _active_base = "https://data-api.binance.vision"
     _lock = threading.Lock()
+    # سجل الوزن الذي يستهلكه نظامنا نفسه (الـ header من بينانس يعكس كل عنوان IP،
+    # وعناوين Render الصادرة مشتركة بين عملاء آخرين، لذا نحسب استهلاكنا منفصلاً).
+    _own_weight = collections.deque()
+
+    @staticmethod
+    def _weight_of(path, params):
+        has_sym = bool(params and params.get("symbol"))
+        if path.startswith("/api/v3/klines"):
+            return 2
+        if path.startswith("/api/v3/ticker/price") or path.startswith("/api/v3/ticker/bookTicker"):
+            return 2 if has_sym else 4
+        return 1
+
+    @classmethod
+    def own_weight_1m(cls):
+        cutoff = time.time() - 60
+        with cls._lock:
+            while cls._own_weight and cls._own_weight[0][0] < cutoff:
+                cls._own_weight.popleft()
+            return sum(w for _, w in cls._own_weight)
 
     def __init__(self, timeout=None):
         self.sess = requests.Session()
@@ -86,6 +107,8 @@ class VisionMarket:
                 if r.status_code == 200:
                     with VisionMarket._lock:
                         VisionMarket._active_base = base
+                        VisionMarket._own_weight.append(
+                            (time.time(), self._weight_of(path, kwargs.get("params"))))
                     return r
                 last_err = requests.HTTPError(f"{r.status_code} from {base}")
             except requests.RequestException as e:

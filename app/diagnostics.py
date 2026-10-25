@@ -109,12 +109,20 @@ def check_binance():
         out.append(Check(g, "تزامن الساعة", lvl, f"فرق {drift:.0f}ms",
                          "" if lvl == OK else "ساعة الخادم منحرفة — التداول الحي سيُرفض (recvWindow)."))
         try:
-            w = int(weight)
-            lvl = OK if w < 3000 else (WARN if w < 5000 else FAIL)
-            out.append(Check(g, "استهلاك الحد", lvl, f"{w} / 6000 وحدة بالدقيقة",
-                             "" if lvl == OK else "استهلاك مرتفع — خطر حظر 429/418."))
+            ip_w = int(weight)
         except Exception:
-            pass
+            ip_w = None
+        own = VisionMarket.own_weight_1m()
+        lvl = OK if own < 600 else (WARN if own < 1500 else FAIL)
+        out.append(Check(g, "استهلاك نظامنا", lvl, f"{own} / 6000 وحدة بالدقيقة",
+                         "" if lvl == OK else "نظامنا يرسل طلبات أكثر من المتوقع — راجع حلقات الفحص."))
+        if ip_w is not None:
+            lvl = OK if ip_w < 4800 else (WARN if ip_w < 5700 else FAIL)
+            out.append(Check(g, "إجمالي عنوان IP", lvl,
+                             f"{ip_w} / 6000 (مشترك مع خدمات أخرى على Render)",
+                             "" if lvl == OK else
+                             "عنوان IP الصادر من Render مشترك مع عملاء آخرين يستهلكون حد بينانس — "
+                             "استهلاكنا نحن منخفض؛ إن تكرر الحظر فالحل خادم بعنوان IP ثابت خاص."))
     except Exception as e:
         out.append(Check(g, "الاتصال", FAIL, str(e)[:120],
                          "تعذّر الوصول لخوادم بينانس — تحقق من شبكة Render أو منطقة الخادم (frankfurt)."))

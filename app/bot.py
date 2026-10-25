@@ -153,7 +153,10 @@ def _live_health():
     except Exception as e:
         health["Supabase"] = f"ERR {str(e)[:80]}"
     try:
-        health["Redis"] = "ok" if cache.ping() else "ERR"
+        if cache.mode != "redis":
+            health["Redis"] = "memory-fallback"
+        else:
+            health["Redis"] = "ok" if cache.ping() else "ERR"
     except Exception as e:
         health["Redis"] = f"ERR {str(e)[:80]}"
     if not config.BOT_TOKEN:
@@ -175,7 +178,7 @@ def _health_line(health):
 def _current_errors(c, health, stale=False):
     """الأخطاء الحالية فقط: فحص الآن + آخر دورة + توقف الجدولة الآن."""
     errors = [f"{key}: {value}" for key, value in health.items()
-              if not str(value).startswith("ok") and value != "no-token"]
+              if not str(value).startswith("ok") and value not in ("no-token", "memory-fallback")]
     if c:
         raw = c.get("errors") or []
         if isinstance(raw, str):
@@ -212,7 +215,7 @@ def render_perf():
     if c:
         stale = (now - c["ended_at"]).total_seconds() > config.SCAN_INTERVAL_SEC * 2.5
     errors = _current_errors(c, health, stale)
-    system_ok = config.RUN_SCHEDULER and not any(not str(value).startswith("ok") and value != "no-token" for value in health.values()) and not stale
+    system_ok = config.RUN_SCHEDULER and not any(not str(value).startswith("ok") and value not in ("no-token", "memory-fallback") for value in health.values()) and not stale
     status = "يعمل ✅" if system_ok else "يحتاج مراجعة ⚠️"
     halted = db.get_state("halted", "")
     signals_today = c["signals"] if c and c["ended_at"].strftime("%Y-%m-%d") == today else 0
@@ -353,7 +356,7 @@ def render_cycle():
 
     lines.extend(["", "━━━━━━━━━━━━━━", "💓 حالة المحركات",
                   f"Binance {'✅' if str(health['Binance']).startswith('ok') else '❌'}   Supabase {'✅' if health['Supabase'] == 'ok' else '❌'}",
-                  f"Redis {'✅' if health['Redis'] == 'ok' else '❌'}     Telegram {'✅' if health['Telegram'] == 'ok' else '❌'}",
+                  f"Redis {'✅' if health['Redis'] == 'ok' else ('⚠️ (ذاكرة داخلية)' if health['Redis'] == 'memory-fallback' else '❌')}     Telegram {'✅' if health['Telegram'] == 'ok' else '❌'}",
                   "", "🧾 الأخطاء الحالية"])
     current_errors = _current_errors(c, health, stale)
     # لا نكرر تنبيه stale كخطأ إذا كانت الجدولة متوقفة عمدًا.
