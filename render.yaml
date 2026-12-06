@@ -24,7 +24,7 @@ services:
       - key: ADMIN_CHAT_ID       # اترك فارغاً للتسجيل التلقائي عبر /start أو اكتب المعرف يدوياً
         sync: false
       - key: ALLOW_AUTO_ADMIN
-        value: 1
+        value: 0          # آمن افتراضياً — فعّله يدوياً عند الحاجة فقط
       - key: PUBLIC_URL
         sync: false
       - key: WEBHOOK_SECRET      # إجباري لحماية نقطة الويب هوك
@@ -41,8 +41,26 @@ services:
         value: 4          # 4 مراكز كحد أقصى (توزيع رأس المال 20$ لكل مركز)
       - key: RUN_SCHEDULER
         value: 1
+      - key: ENABLE_V2
+        value: 1          # محرك CT SPOT v2 — Capitulation Drift (مثبت خارج العينة)
+      - key: V2_ENTRY_DROP
+        value: 0.035
+      - key: V2_TP1_NET
+        value: 0.008      # صافي 0.8% بعد كامل التكاليف
+      - key: V2_TP1_FRACTION
+        value: 0.40
+      - key: V2_SL_PCT
+        value: 0.12
+      - key: V2_MAX_HOLD
+        value: 48         # 12 ساعة
+      - key: V2_RISK
+        value: 0.03
+      - key: V2_MAX_CONCURRENT
+        value: 2
+      - key: V2_DAILY_LOSS
+        value: 0.05
       - key: ENABLE_SNIPER
-        value: 1          # المحرك الحلال فائق الدقة (Win Rate 92.4% | TP 0.75%)
+        value: 0          # معطل — استُبدل بمحرك v2
       - key: ENABLE_DAY
         value: 0          # معطل بطلب المستخدم
       - key: ENABLE_FALCON

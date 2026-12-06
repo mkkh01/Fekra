@@ -9,7 +9,7 @@
   4. الفجوة السعرية تُنفَّذ عند السعر المتاح       ← الوقف ليس ضماناً سعرياً.
   5. رسوم التمويل تُحسب على مدة الاحتفاظ           ← ضروري لـ FALCON (حتى 25 يوماً).
 """
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from . import config, db, exec as ex
 

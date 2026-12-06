@@ -138,3 +138,23 @@ BACKTEST_REF = {
     "DAY": dict(n=3211, wr=77.1, pf=1.36, net=14500.6, base=130000),
     "FALCON": dict(n=468, wr=49.4, pf=1.42, net=4432.0, base=70000),
 }
+
+# ═══════════════════════════════════════════════════════════════
+# محرك CT SPOT v2 (Capitulation Drift) — الاستراتيجية الجديدة
+# القيم الافتراضية مستمدة حرفياً من backtest_v2/holdout_test.py (NF3)
+# ═══════════════════════════════════════════════════════════════
+V2_SYMBOLS = SNIPER_SYMBOLS            # نفس قائمة الـ32 عملة الحلال
+V2_ENTRY_DROP = _fenv("V2_ENTRY_DROP", 0.035)      # هبوط 15m >= 3.5%
+V2_TP1_NET = _fenv("V2_TP1_NET", 0.008)            # صافي TP1 بعد كل التكاليف
+V2_TP1_FRACTION = _fenv("V2_TP1_FRACTION", 0.40)   # 40% عند TP1
+V2_SL_PCT = _fenv("V2_SL_PCT", 0.12)               # وقف كارثة 12%
+V2_MAX_HOLD = _ienv("V2_MAX_HOLD", 48)             # 48 شمعة = 12 ساعة
+V2_RISK = _fenv("V2_RISK", 0.03)                   # 3% مخاطرة/صفقة
+V2_MAX_CONCURRENT = _ienv("V2_MAX_CONCURRENT", 2)
+V2_DAILY_LOSS = _fenv("V2_DAILY_LOSS", 0.05)       # إيقاف يومي عند -5%
+V2_DAILY_CAP = _ienv("V2_DAILY_CAP", 8)
+V2_COOLDOWN = _ienv("V2_COOLDOWN", 30)             # دقائق
+ENABLE_V2 = _env("ENABLE_V2", "1") == "1"
+PINNED_VERSION = "v2-spot-1.0"
+V2_SCAN_INTERVAL = _ienv("V2_SCAN_INTERVAL", 60)     # فحص كل 60 ثانية
+V2_MONITOR_INTERVAL = _ienv("V2_MONITOR_INTERVAL", 10)  # متابعة كل 10 ثوانٍ

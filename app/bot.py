@@ -61,6 +61,56 @@ def _on_start(chat):
     return True
 
 
+def render_v2():
+    """صفحة المحرك الجديد CT SPOT v2 — حالة الاستراتيجية والصفقات الحية."""
+    lines = ["🤖 <b>CT SPOT v2 — محرك Capitulation Drift</b>", ""]
+    try:
+        m = {
+            "entry_drop": "هبوط ≥ {:.1f}% على 15m".format(config.V2_ENTRY_DROP * 100),
+            "tp1": "TP1 صافي {:.2f}% ({}% من المركز)".format(
+                config.V2_TP1_NET * 100, int(config.V2_TP1_FRACTION * 100)),
+            "sl": "وقف كارثة {:.0f}%".format(config.V2_SL_PCT * 100),
+            "hold": "خروج زمني {} ساعة".format(config.V2_MAX_HOLD * 15 // 60),
+            "risk": "مخاطرة {:.0f}%/صفقة | إيقاف يومي عند -{:.0f}%".format(
+                config.V2_RISK * 100, config.V2_DAILY_LOSS * 100),
+            "edge": "الاستراتيجية: Capitulation Drift — مُثبتة على بيانات مخفية 2025-2026 "
+                    "(PF 1.66, WR 87%)",
+        }
+        for v in m.values():
+            lines.append("• " + v)
+    except Exception:
+        pass
+    lines.append("")
+    try:
+        eq = db.realized_equity()
+        if eq is not None:
+            lines.append(f"💰 الرصيد المحقق: <b>${eq:.2f}</b>")
+        rows = db.q_all(
+            "SELECT symbol,entry,tp,sl,status,entry_time FROM trades "
+            "WHERE status IN ('OPEN','PARTIAL') AND system=%s "
+            "ORDER BY id DESC LIMIT 8", ("SPOTV2",))
+        if rows:
+            lines.append("")
+            lines.append(f"📌 صفقات v2 المفتوحة ({len(rows)}):")
+            for r in rows:
+                lines.append(f"  • {r['symbol']} @ {float(r['entry']):.6f} "
+                             f"({r['status']})")
+        else:
+            lines.append("لا صفقات v2 مفتوحة حالياً.")
+        closed = db.q_all(
+            "SELECT symbol,net,reason FROM trades WHERE status='CLOSED' "
+            "AND system=%s ORDER BY id DESC LIMIT 5", ("SPOTV2",))
+        if closed:
+            lines.append("")
+            lines.append("آخر إغلاقات v2:")
+            for r in closed:
+                net = float(r["net"] or 0) * 100
+                lines.append(f"  • {r['symbol']}: {net:+.2f}% — {r['reason']}")
+    except Exception as e:
+        lines.append(f"⚠️ {e}")
+    return "\n".join(lines)
+
+
 def _on_callback(cb):
     chat = str(cb["message"]["chat"]["id"])
     mid = cb["message"]["message_id"]
@@ -78,8 +128,18 @@ def _on_callback(cb):
             text = f"❌ تعذّر تنفيذ فحص النظام: {e}"
         notify.edit_text(chat, mid, text, KEYBOARD)
         return True
-    render = {"open": render_open, "closed": render_closed, "perf": render_perf,
-              "prices": render_prices, "cycle": render_cycle, "home": render_home}.get(key)
+    if key == "home" and getattr(config, "ENABLE_V2", False):
+        try:
+            text = render_v2()
+        except Exception as e:
+            text = f"⚠️ خطأ: {e}"
+        notify.edit_text(chat, mid, text, KEYBOARD)
+        notify.answer_cb(cb["id"])
+        return True
+    render = {"open": render_open, "closed": render_closed,
+              "perf": render_perf, "v2": render_v2,
+              "prices": render_prices, "cycle": render_cycle,
+              "home": render_home}.get(key)
     if render:
         try:
             text = render()

@@ -50,8 +50,8 @@ def _guard():
 @app.get("/")
 def index():
     if not _authorized():
-        return (f"<h2>🦅 CT — FALCON Paper Trading</h2>"
-                f"<p>status: active | health: <a href='/health'>/health</a></p>"), 200
+        return ("<h2>🦅 CT — FALCON Paper Trading</h2>"
+                "<p>status: active | health: <a href='/health'>/health</a></p>"), 200
     try:
         c = db.last_cycle()
         pos = db.open_positions()
@@ -140,6 +140,8 @@ def webhook():
 # ────────────────────────────── الحلقات الخلفية ──────────────────────────────
 def _scheduler():
     time.sleep(2)
+    if config.ENABLE_V2:
+        return _scheduler_v2()
     while True:
         t0 = time.monotonic()
         diagnostics.heartbeat(diagnostics.HB_SCHEDULER)
@@ -162,6 +164,8 @@ def _scheduler():
 def _monitor_loop():
     """تقييم TP/SL كل بضع ثوانٍ بدل انتظار إغلاق شمعة 15 دقيقة."""
     time.sleep(3)
+    if config.ENABLE_V2:
+        return _monitor_loop_v2()
     while True:
         t0 = time.monotonic()
         diagnostics.heartbeat(diagnostics.HB_MONITOR)
@@ -176,6 +180,85 @@ def _monitor_loop():
             except Exception:
                 pass
         time.sleep(max(1, config.MONITOR_INTERVAL_SEC - (time.monotonic() - t0)))
+
+
+# ─────────────────── محرك CT SPOT v2 (الحلقات الجديدة) ───────────────────
+_engine_v2 = None
+_engine_lock = threading.Lock()
+
+
+def get_engine_v2():
+    """محرك v2 واحد مشترك بين الحلقتين، يُبنى كسولاً ويُستعاد من DB."""
+    global _engine_v2
+    with _engine_lock:
+        if _engine_v2 is None:
+            from app.cycle_v2 import build_engine, hydrate
+            eq = 100.0
+            try:
+                eq = float(db.equity() or config.PAPER_EQUITY)
+            except Exception:
+                pass
+            _engine_v2 = build_engine(eq)
+            n = 0
+            try:
+                n = hydrate(_engine_v2)
+            except Exception as e:
+                print(f"[v2] hydrate skip: {e}", flush=True)
+            print(f"[v2] engine ready: equity=${eq:.2f} | hydrated={n}", flush=True)
+        return _engine_v2
+
+
+def _scheduler_v2():
+    from app.cycle_v2 import scan_once
+    from app.market import VisionMarket
+    time.sleep(2)
+    market = VisionMarket(timeout=config.HTTP_TIMEOUT)
+    engine = get_engine_v2()
+    while True:
+        t0 = time.monotonic()
+        diagnostics.heartbeat(diagnostics.HB_SCHEDULER)
+        try:
+            s = scan_once(engine, market)
+            print(f"[v2-scan] scanned={s['scanned']} sig={s['signals']} "
+                  f"open={s['opened']} skip={len(s['skipped'])} "
+                  f"errs={len(s['errors'])} {int((time.monotonic()-t0)*1000)}ms",
+                  flush=True)
+            if s["errors"]:
+                try:
+                    db.log_event("ERR", "v2-scan: " + "; ".join(s["errors"][:3]))
+                except Exception:
+                    pass
+        except Exception as e:
+            print(f"[v2-scan-crash] {e}", flush=True)
+            try:
+                db.log_event("ERR", f"v2-scan-crash: {e}"[:2000])
+            except Exception:
+                pass
+        time.sleep(max(5, config.V2_SCAN_INTERVAL - (time.monotonic() - t0)))
+
+
+def _monitor_loop_v2():
+    from app.cycle_v2 import monitor_once
+    from app.market import VisionMarket
+    time.sleep(3)
+    market = VisionMarket(timeout=config.HTTP_TIMEOUT)
+    engine = get_engine_v2()
+    while True:
+        t0 = time.monotonic()
+        diagnostics.heartbeat(diagnostics.HB_MONITOR)
+        try:
+            r = monitor_once(engine, market)
+            if r["closed"] or r["partial"]:
+                print(f"[v2-mon] checked={r['checked']} closed={r['closed']} "
+                      f"partial={r['partial']}", flush=True)
+            if r["errors"]:
+                try:
+                    db.log_event("ERR", "v2-mon: " + "; ".join(r["errors"][:3]))
+                except Exception:
+                    pass
+        except Exception as e:
+            print(f"[v2-mon-crash] {e}", flush=True)
+        time.sleep(max(2, config.V2_MONITOR_INTERVAL - (time.monotonic() - t0)))
 
 
 _booted = False
@@ -206,7 +289,8 @@ def boot():
               "لن يستجيب البوت لأحد.", flush=True)
     if config.RUN_SCHEDULER:
         threading.Thread(target=_scheduler, daemon=True).start()
-        print("scheduler: ON", flush=True)
+        mode = "CT-SPOT-v2 (Capitulation Drift)" if config.ENABLE_V2 else "legacy (SNIPER/DAY/FALCON)"
+        print(f"scheduler: ON — engine={mode}", flush=True)
     else:
         print("scheduler: OFF", flush=True)
     threading.Thread(target=_monitor_loop, daemon=True).start()
