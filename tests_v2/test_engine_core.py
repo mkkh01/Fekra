@@ -104,6 +104,18 @@ def test_breakeven_after_tp1():
     assert t.net_usd > 0, "وقف التعادل بعد TP1 يجب أن يترك ربحاً موجباً"
 
 
+# ────────────── 5b) نفس الشمعة لا تُحتسب مرتين ──────────────
+def test_same_bar_not_double_counted():
+    """المراقب يستدعي on_bar كل 10 ثوانٍ — يجب أن تُحتسب الشمعة مرة واحدة."""
+    cfg, e = mk_engine(max_hold_bars=10)
+    t = open_trade(e)
+    bar = (T0 + 2 * BAR, 100.0, 100.3, 99.8, 100.0)
+    for _ in range(90):                 # 15 دقيقة من الاستدعاءات على نفس الشمعة
+        e.on_bar("TESTUSDT", bar)
+    assert t.bars_held == 1, "الشمعة الواحدة يجب أن تُحتسب مرة واحدة فقط"
+    assert t.status == "OPEN", "يجب ألا تنتهي الصفقة بسبب عدّ خاطئ"
+
+
 # ────────────── 6) الخروج الزمني إلزامي ──────────────
 def test_time_exit_forced():
     cfg, e = mk_engine(max_hold_bars=3)

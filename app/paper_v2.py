@@ -132,6 +132,10 @@ class PaperEngine:
         ts, o, h, l, c = bar
         if ts <= t.entry_time_ms:
             return []
+        # حماية حاسمة: نفس الشمعة تُفحص كل 10 ثوانٍ — تُحتسب مرة واحدة فقط
+        if t.diag.get("last_bar_ts") == ts:
+            return []
+        t.diag["last_bar_ts"] = ts
         self._roll_day(ts)
         t.bars_held += 1
 
