@@ -37,6 +37,8 @@ def build_engine(equity: float) -> PaperEngine:
         max_daily_loss_pct=config.V2_DAILY_LOSS,
         daily_trade_cap=config.V2_DAILY_CAP,
         cooldown_minutes=config.V2_COOLDOWN,
+        use_vol_filter=getattr(config, "V2_USE_VOL_FILTER", True),
+        vol_filter_min=getattr(config, "V2_VOL_MIN_RANK", 0.5),
     )
     return PaperEngine(cfg, equity)
 

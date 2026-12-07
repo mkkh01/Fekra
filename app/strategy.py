@@ -176,7 +176,6 @@ def sniper_scan_debug(df, p):
     tr3 = np.abs(l - np.roll(c, 1))
     tr = np.maximum(tr1, np.maximum(tr2, tr3))
     atr_vals = pd.Series(tr).rolling(14).mean().to_numpy()
-    atr_pct = atr_vals[i] / c[i]
 
     # Bollinger Bands 20, 2.6 std
     sma20 = pd.Series(c).rolling(20).mean().to_numpy()

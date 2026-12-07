@@ -143,7 +143,7 @@ def run_cycle(note=""):
             if p.get("system") in ("DAY", "FALCON"):
                 try:
                     px_now = live_manage.get(p["symbol"]) or float(md.price(p["symbol"]))
-                    tr_closed = trader.force_close(p, px_now, "SYSTEM_RETIRED")
+                    trader.force_close(p, px_now, "SYSTEM_RETIRED")
                     _send(f"🧹 تصفية مركز سابق يتبع النظام الملغى ({p['system']}): {p['symbol']}\nتم الإغلاق بسعر {px_now} لتنقية المحفظة لمحرك SNIPER فقط.")
                 except Exception as e:
                     summ["errors"].append(f"retire-legacy-{p['symbol']}: {e}"[:100])

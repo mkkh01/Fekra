@@ -50,12 +50,14 @@ class SpotV2Config:
     timeframe: str = "15m"
     entry_drop_pct: float = 0.035        # عتبة الهبوط الحاد (3.5%)
     drop_lookback: int = 1               # شمعة واحدة
+    use_vol_filter: bool = False         # فلتر تقلب: أثبت تحسيناً (1.26→1.28 تدريب)
+    vol_filter_min: float = 0.5          # رتبة atrp فوق هذا الحد
     use_trend_filter: bool = False       # فلتر 4H: أُبطل — أضعف الأداء خارج العينة
     trend_ema: int = 200
     require_confirm: bool = False        # شمعة تأكيد: أُبطلت — حذفت 80% من الصفقات وأضرت
     entry_buffer_bps: float = 7.0        # احتياطي انزلاق الدخول الواقعي (0.07%)
     tp1_net: float = 0.008               # صافي هدف الشق الأول بعد كل التكاليف
-    tp1_fraction: float = 0.40           # نسبة الشق الأول
+    tp1_fraction: float = 0.15           # نسبة الشق الأول
     stop_loss_pct: float = 0.12          # وقف كارثة (رأس مال المخاطرة الكاملة)
     max_hold_bars: int = 48              # خروج زمني (12 ساعة على 15m)
     breakeven_after_tp1: bool = True     # وقف تعادل بعد الشق الأول
@@ -108,6 +110,10 @@ def trend_context(df15: pd.DataFrame, cfg: SpotV2Config) -> pd.Series:
     return merged["bull_lag"].fillna(0).astype(bool).reset_index(drop=True)
 
 
+def _atr_series(df: pd.DataFrame, n: int = 14) -> pd.Series:
+    return atr(df, n)
+
+
 def atr(df: pd.DataFrame, n: int = 14) -> pd.Series:
     pc = df["close"].shift()
     tr = pd.concat([df["high"] - df["low"],
@@ -150,6 +156,16 @@ def evaluate_capitulation(df: pd.DataFrame, cfg: SpotV2Config,
 
     if cfg.use_trend_filter and not bool(bull.iloc[i]):
         return Signal(False, reason="trend_down", diag=diag)
+    if cfg.use_vol_filter:
+        # رتبة التقلب: نسبة الشموع الأدنى من الحالية في 480 شمعة سابقة
+        tr_ = _atr_series(df)
+        if len(tr_) > i and i >= 480:
+            cur = tr_.iloc[i] / df["close"].iloc[i]
+            hist = (tr_.iloc[i-480:i] / df["close"].iloc[i-480:i])
+            rank = (hist < cur).mean()
+            diag["vol_rank"] = round(float(rank), 3)
+            if rank < cfg.vol_filter_min:
+                return Signal(False, reason="low_vol", diag=diag)
     if ret1 > -cfg.entry_drop_pct:
         return Signal(False, reason="no_drop", diag=diag)
     # شمعة تأكيد: تُغلق فوق أدنى سعرها (لا ندخل والشمعة تنهار)

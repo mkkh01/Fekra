@@ -48,7 +48,7 @@ services:
       - key: V2_TP1_NET
         value: 0.008      # صافي 0.8% بعد كامل التكاليف
       - key: V2_TP1_FRACTION
-        value: 0.40
+        value: 0.15
       - key: V2_SL_PCT
         value: 0.12
       - key: V2_MAX_HOLD

@@ -146,7 +146,7 @@ BACKTEST_REF = {
 V2_SYMBOLS = SNIPER_SYMBOLS            # نفس قائمة الـ32 عملة الحلال
 V2_ENTRY_DROP = _fenv("V2_ENTRY_DROP", 0.035)      # هبوط 15m >= 3.5%
 V2_TP1_NET = _fenv("V2_TP1_NET", 0.008)            # صافي TP1 بعد كل التكاليف
-V2_TP1_FRACTION = _fenv("V2_TP1_FRACTION", 0.40)   # 40% عند TP1
+V2_TP1_FRACTION = _fenv("V2_TP1_FRACTION", 0.15)   # 15% عند TP1 (محسّن بالبيانات)
 V2_SL_PCT = _fenv("V2_SL_PCT", 0.12)               # وقف كارثة 12%
 V2_MAX_HOLD = _ienv("V2_MAX_HOLD", 48)             # 48 شمعة = 12 ساعة
 V2_RISK = _fenv("V2_RISK", 0.03)                   # 3% مخاطرة/صفقة
@@ -158,3 +158,7 @@ ENABLE_V2 = _env("ENABLE_V2", "1") == "1"
 PINNED_VERSION = "v2-spot-1.0"
 V2_SCAN_INTERVAL = _ienv("V2_SCAN_INTERVAL", 60)     # فحص كل 60 ثانية
 V2_MONITOR_INTERVAL = _ienv("V2_MONITOR_INTERVAL", 10)  # متابعة كل 10 ثوانٍ
+
+# فلتر التقلب — مُثبت بالبيانات: يحسّن PF في التدريب دون ضرر في الاختبار
+V2_USE_VOL_FILTER = _env("V2_USE_VOL_FILTER", "1") == "1"
+V2_VOL_MIN_RANK = _fenv("V2_VOL_MIN_RANK", 0.5)
